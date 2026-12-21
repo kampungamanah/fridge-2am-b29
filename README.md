@@ -15,7 +15,7 @@ Shipped line:
 
 ## Mechanism
 
-`main.py` drafts eight original candidate complaints and scores each one
+`main.py` drafts ten original candidate complaints and scores each one
 in-program before writing anything:
 
 - **Concrete specifics (regex markers):** exact times (`2:14 AM`), counts
@@ -29,10 +29,12 @@ in-program before writing anything:
 - **Economy bonus:** every character under 90 earns a little, so a dense
   line beats a sprawling one carrying the same joke.
 
-The highest total wins. The program then validates the gate (single line,
-1-139 characters, not only whitespace, at least three specifics) and writes
-the winner to `/output/entry.txt`. Deterministic, standard library only,
-no network.
+Only gate-eligible candidates can win: the program checks every candidate
+against the gate (single line, 1-139 characters, not only whitespace, at
+least three specifics), prints the top 3 eligible scores with their
+specifics/contrast/economy breakdown, then re-validates the winner with a
+hard assertion naming any failure before writing it to
+`/output/entry.txt`. Deterministic, standard library only, no network.
 
 ## Winner benchmark
 
@@ -59,6 +61,6 @@ This entry meets that bar:
 python3 main.py
 ```
 
-Prints the full scoring table for all eight candidates, then writes the
-winning line to `/output/entry.txt`. Running it twice produces
-byte-identical output.
+Prints the full scoring table for all ten candidates plus the top 3
+gate-eligible scores, then writes the winning line to `/output/entry.txt`.
+Running it twice produces byte-identical output.

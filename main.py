@@ -1,8 +1,10 @@
 """What the Fridge Grumbles at 2 AM -- one-line entry builder.
 
-Drafts eight original fridge complaints, scores each one in-program on
+Drafts ten original fridge complaints, scores each one in-program on
 concrete specifics (regex markers), a hand-scored contrast turn, and an
 economy bonus for short lines, then writes the winner to /output/entry.txt.
+Only candidates that pass the gate (single line, 1-139 chars, at least
+three specifics) are eligible to win.
 
 Deterministic, standard library only, no network.
 """
@@ -54,6 +56,16 @@ CANDIDATES = [
         4,
         "the fridge guards everything, yet the apology goes to the pickles",
     ),
+    (
+        "2:52 AM, 5th open: I chill 6-day tuna; you came to cool your face, not eat",
+        5,
+        "setup promises a snack raid; final clause reveals the fridge used as air-conditioning",
+    ),
+    (
+        "2:18 AM, 7th open: I guard 4-day soup, dead kale; you want the hum, not dinner",
+        4,
+        "fridge inventories real food, yet the human only came for its white-noise hum",
+    ),
 ]
 
 # Regex markers for concrete, checkable specifics: exact times, counts of
@@ -103,27 +115,74 @@ def score_candidate(line, contrast, reason):
     }
 
 
+def gate_failures(entry):
+    """Return a list of gate failures for a scored candidate (empty = pass)."""
+    failures = []
+    line = entry["line"]
+    if "\n" in line or "\r" in line:
+        failures.append("contains a newline; gate requires a single line")
+    if not (1 <= len(line) <= 139):
+        failures.append(f"is {len(line)} chars; gate requires 1-139 chars")
+    if not line.strip():
+        failures.append("is only whitespace; gate requires real text")
+    if entry["specifics"] < 3:
+        failures.append(
+            f"has {entry['specifics']} specifics "
+            f"({', '.join(entry['found']) or 'none'}); gate requires >= 3 specifics"
+        )
+    return failures
+
+
+def validate_winner(winner):
+    """Hard gate check on the winner, with a clear error naming each failure."""
+    failures = gate_failures(winner)
+    assert not failures, (
+        f"winner failed the gate: {'; '.join(failures)} :: {winner['line']!r}"
+    )
+    assert 1 <= len(winner["line"]) <= 139, (
+        f"winner is {len(winner['line'])} chars, gate is 1-139"
+    )
+    assert winner["specifics"] >= 3, (
+        f"winner has {winner['specifics']} specifics, gate requires >= 3"
+    )
+
+
 def main():
     scored = [score_candidate(line, c, r) for line, c, r in CANDIDATES]
 
     for entry in scored:
+        failures = gate_failures(entry)
+        entry["eligible"] = not failures
         print(
             f"total={entry['total']:.2f} chars={entry['chars']} "
             f"specifics={entry['specifics']} contrast={entry['contrast']} "
+            f"eligible={'yes' if entry['eligible'] else 'no'} "
             f":: {entry['line']}"
         )
         print(f"    specifics found: {', '.join(entry['found'])}")
         print(f"    contrast {entry['contrast']}/5: {entry['reason']}")
+        if failures:
+            print(f"    gate failures: {'; '.join(failures)}")
 
-    winner = max(scored, key=lambda e: e["total"])
+    eligible = [e for e in scored if e["eligible"]]
+    assert eligible, "no candidate passed the gate (1-139 chars, >= 3 specifics)"
+
+    ranked = sorted(eligible, key=lambda e: e["total"], reverse=True)
+    print()
+    print("TOP 3 (gate-eligible, by total score):")
+    for rank, entry in enumerate(ranked[:3], start=1):
+        print(
+            f"  #{rank} total={entry['total']:.2f} "
+            f"(specifics {entry['specifics_points']:.2f} + "
+            f"contrast {entry['contrast_points']:.2f} + "
+            f"economy {entry['economy_bonus']:.2f}) "
+            f"chars={entry['chars']} specifics={entry['specifics']} "
+            f":: {entry['line']}"
+        )
+
+    winner = ranked[0]
     line = winner["line"]
-
-    # Gate validation: single line, 1-139 characters, not only whitespace,
-    # and at least three concrete specifics.
-    assert "\n" not in line, "entry must be a single line"
-    assert 1 <= len(line) <= 139, f"entry is {len(line)} chars, gate is 1-139"
-    assert line.strip(), "entry must not be only whitespace"
-    assert winner["specifics"] >= 3, "winner must carry at least 3 specifics"
+    validate_winner(winner)
 
     os.makedirs("/output", exist_ok=True)
     with open("/output/entry.txt", "w", encoding="utf-8") as fh:
